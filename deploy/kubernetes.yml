@@ -1,0 +1,58 @@
+# One replica on purpose: customer state is in memory and cases are in SQLite.
+# Move them to Redis and PostgreSQL before scaling out.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: fraudops
+  annotations:
+    eks.amazonaws.com/role-arn: REPLACE_WITH_TERRAFORM_OUTPUT_role_arn
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata: {name: fraudops-data}
+spec:
+  accessModes: [ReadWriteOnce]
+  resources: {requests: {storage: 5Gi}}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: fraudops, labels: {app: fraudops}}
+spec:
+  replicas: 1
+  strategy: {type: Recreate}
+  selector: {matchLabels: {app: fraudops}}
+  template:
+    metadata:
+      labels: {app: fraudops}
+      annotations: {prometheus.io/scrape: "true", prometheus.io/port: "8000"}
+    spec:
+      serviceAccountName: fraudops
+      securityContext: {runAsNonRoot: true, runAsUser: 10001, fsGroup: 10001}
+      containers:
+        - name: api
+          image: REPLACE_WITH_IMAGE
+          ports: [{containerPort: 8000}]
+          envFrom: [{secretRef: {name: fraudops-secrets}}]
+          env: [{name: MPLCONFIGDIR, value: /tmp}]
+          resources:
+            requests: {cpu: 250m, memory: 512Mi}
+            limits: {memory: 1Gi}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: [ALL]}
+          startupProbe: {httpGet: {path: /healthz, port: 8000}, periodSeconds: 5, failureThreshold: 24}
+          livenessProbe: {httpGet: {path: /healthz, port: 8000}, periodSeconds: 15}
+          volumeMounts:
+            - {name: data, mountPath: /data}
+            - {name: tmp, mountPath: /tmp}
+      volumes:
+        - {name: data, persistentVolumeClaim: {claimName: fraudops-data}}
+        - {name: tmp, emptyDir: {}}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: fraudops}
+spec:
+  selector: {app: fraudops}
+  ports: [{port: 80, targetPort: 8000}]

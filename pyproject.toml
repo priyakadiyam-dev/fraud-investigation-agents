@@ -1,0 +1,48 @@
+[build-system]
+requires = ["setuptools>=69"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "fraudops"
+version = "0.1.0"
+description = "Agentic fraud investigation: risk scoring, grounded LangGraph agents, human approval"
+requires-python = ">=3.11"
+dependencies = [
+  "fastapi>=0.115",
+  "httpx>=0.27",
+  "langgraph>=1.0",
+  "langgraph-checkpoint-sqlite>=3.0",
+  "numpy>=1.26",
+  "pandas>=2.2",
+  "prometheus-client>=0.20",
+  "pydantic>=2.7",
+  "pydantic-settings>=2.3",
+  "rank-bm25>=0.2.2",
+  "faiss-cpu>=1.8",
+  "scikit-learn>=1.5",
+  "uvicorn>=0.30",
+  "xgboost>=2.1",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8", "ruff>=0.6"]
+tracking = ["mlflow-skinny>=3.0", "sqlalchemy>=2", "alembic"]
+bedrock = ["boto3>=1.34"]
+kafka = ["confluent-kafka>=2.5"]
+embeddings = ["sentence-transformers>=3"]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+fraudops = ["static/*.html"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src", "."]
+
+[tool.ruff]
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP"]

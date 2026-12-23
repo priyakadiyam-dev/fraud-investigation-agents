@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fraud case console</title>
+<style>
+:root{--ink:#17212b;--mute:#5c6975;--line:#dbe1e6;--bg:#f5f7f8;--card:#fff;--accent:#0b6e69;--warn:#a43a1c}
+*{box-sizing:border-box}
+body{margin:0;font:15px/1.5 system-ui,sans-serif;color:var(--ink);background:var(--bg)}
+header{display:flex;gap:12px;align-items:center;flex-wrap:wrap;padding:12px 20px;background:var(--card);border-bottom:1px solid var(--line)}
+h1{font-size:17px;margin:0 auto 0 0}
+input,textarea,select,button{font:inherit;padding:7px 10px;border:1px solid var(--line);border-radius:6px;background:#fff;color:inherit}
+button{cursor:pointer}button.main{background:var(--accent);border-color:var(--accent);color:#fff}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+main{display:grid;grid-template-columns:320px minmax(0,1fr);min-height:calc(100vh - 60px)}
+#list{border-right:1px solid var(--line);background:var(--card);overflow:auto;max-height:calc(100vh - 60px)}
+#list button{display:block;width:100%;text-align:left;border:0;border-bottom:1px solid var(--line);border-radius:0;padding:11px 20px}
+#list button[aria-current=true]{background:#e4f0ef}
+#list small,.mute{color:var(--mute)}
+#case{padding:24px 28px;max-width:860px}
+h2{font-size:22px;margin:0 0 2px}h3{font-size:15px;margin:26px 0 8px}
+.rec{font-weight:600;color:var(--accent)}.flag{color:var(--warn);font-weight:600}
+ol,ul{margin:0;padding-left:20px}li{margin:7px 0}
+cite{font:12px ui-monospace,monospace;color:var(--accent)}
+.bar{display:grid;grid-template-columns:170px 1fr 60px;gap:10px;align-items:center;margin:5px 0;font-size:14px}
+.bar i{display:block;height:9px;border-radius:2px;background:var(--accent)}.bar i.neg{background:#a9b4bd}
+form{display:grid;gap:10px;max-width:480px}#msg{color:var(--warn);min-height:1.4em}
+@media(max-width:760px){main{grid-template-columns:1fr}#list{max-height:240px;border-right:0}}
+</style>
+</head>
+<body>
+<header><h1>Fraud case console</h1><span id="who" class="mute"></span>
+<label>API key <input id="key" type="password" autocomplete="off"></label><button id="load">Load cases</button></header>
+<main><nav id="list" aria-label="Cases"></nav><section id="case"><p class="mute">Enter your API key to load cases.</p></section></main>
+<script>
+const $=s=>document.querySelector(s);
+const el=(t,p={},...k)=>{const e=Object.assign(document.createElement(t),p);e.append(...k);return e};
+const words=s=>(s||'').replaceAll('_',' ').toLowerCase().replace(/^./,c=>c.toUpperCase());
+const usd=n=>n.toLocaleString('en-US',{style:'currency',currency:'USD'});
+async function call(path,body){
+  const r=await fetch(path,{method:body?'POST':'GET',headers:{'X-API-Key':$('#key').value,'Content-Type':'application/json'},body:body&&JSON.stringify(body)});
+  const d=await r.json();if(!r.ok)throw new Error(typeof d.detail==='string'?d.detail:'The request was not valid');return d}
+let current;
+async function load(){
+  try{const me=await call('/v1/me');$('#who').textContent=me.name+', '+words(me.role);
+    const cases=await call('/v1/cases');
+    $('#list').replaceChildren(...cases.map(c=>{const b=el('button',{onclick:()=>open(c.case_id)},el('strong',{textContent:usd(c.amount)+'  '+words(c.typology)}),el('br'),el('small',{textContent:`Score ${c.score.toFixed(3)} · ${words(c.status)}`}));b.dataset.id=c.case_id;return b}));
+    if(!cases.length)$('#case').replaceChildren(el('p',{textContent:'No cases yet. Send payments to /v1/transactions to create some.'}));
+    else if(!current)open(cases[0].case_id);
+  }catch(e){$('#case').replaceChildren(el('p',{className:'flag',textContent:e.message}))}}
+async function open(id){
+  current=id;document.querySelectorAll('#list button').forEach(b=>b.setAttribute('aria-current',b.dataset.id===id));
+  const c=await call('/v1/cases/'+id),t=c.body.transaction,r=c.result,out=[];
+  out.push(el('h2',{textContent:usd(t.amount)+' at '+t.merchant_name}),el('div',{className:'mute',textContent:`${id} · customer ${t.customer_id} · ${t.city} · ${words(t.channel)} · ${words(c.status)}`}));
+  if(r){
+    if(r.flags.length)out.push(el('p',{className:'flag',textContent:r.flags.map(words).join(', ')}));
+    out.push(el('p',{},el('span',{className:'rec',textContent:`Recommended: ${words(r.report.action)}`}),` for ${words(r.typology).toLowerCase()}`));
+    out.push(el('h3',{textContent:'What pushed the score'}));
+    const max=Math.max(...c.body.explanation.map(x=>Math.abs(x.contribution)));
+    c.body.explanation.forEach(x=>{const i=el('i');i.style.width=Math.abs(x.contribution)/max*100+'%';if(x.contribution<0)i.className='neg';
+      out.push(el('div',{className:'bar'},words(x.feature),i,(x.contribution>0?'+':'')+x.contribution.toFixed(2)))});
+    out.push(el('h3',{textContent:'Findings'}),el('ol',{},...r.report.claims.map(k=>el('li',{},k.text+' ',el('cite',{textContent:'['+k.citations.join(', ')+']'})))));
+    out.push(el('h3',{textContent:'What is uncertain'}),el('p',{textContent:r.report.uncertainty}));
+    out.push(el('h3',{textContent:'Policy used'}),el('ul',{},...r.policies.map(p=>el('li',{},el('cite',{textContent:p.id}),` ${p.title}: ${p.section}`))));
+  }
+  if(c.decision)out.push(el('h3',{textContent:'Decision'}),el('p',{textContent:`${words(c.decision.action)} by ${c.decision.by}. ${c.decision.reason}`}));
+  else if(c.status!=='investigating'){
+    const a=el('select',{},...['APPROVE','STEP_UP','HOLD','BLOCK_CARD','ESCALATE'].map(v=>el('option',{value:v,textContent:words(v)})));if(r)a.value=r.report.action;
+    const n=el('textarea',{rows:2}),m=el('div',{id:'msg'});m.setAttribute('role','status');
+    const f=el('form',{},el('label',{},'Decision ',a),el('label',{},'Reason (needed if you disagree)',el('br'),n),el('button',{className:'main',textContent:'Record decision'}),m);n.style.width='100%';
+    f.onsubmit=async e=>{e.preventDefault();try{await call(`/v1/cases/${id}/decision`,{action:a.value,reason:n.value});await load();await open(id)}catch(x){m.textContent=x.message}};
+    out.push(el('h3',{textContent:'Your decision'}),f)}
+  $('#case').replaceChildren(...out)}
+$('#load').onclick=()=>{current=null;load()};
+</script>
+</body>
+</html>
