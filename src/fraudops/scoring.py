@@ -128,7 +128,7 @@ class RiskModel:
     def __init__(self, path: Path):
         self.booster = xgb.Booster()
         self.booster.load_model(path / "model.json")
-        meta = json.loads((path / "model_meta.json").read_text())
+        meta = json.loads((path / "model_meta.json").read_text(encoding="utf-8"))
         self.threshold, self.version = meta["threshold"], meta["version"]
         if meta["features"] != FEATURES:
             raise ValueError("Model was trained on a different feature list; retrain it.")

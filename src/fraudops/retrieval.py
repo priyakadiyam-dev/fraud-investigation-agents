@@ -54,7 +54,7 @@ class Chunk:
 def load_chunks(folder: Path) -> list[Chunk]:
     chunks = []
     for path in sorted(folder.glob("*.md")):
-        _, front, body = path.read_text().split("---", 2)
+        _, front, body = path.read_text(encoding="utf-8").split("---", 2)
         meta = dict(line.split(": ", 1) for line in front.strip().splitlines())
         sections = re.findall(r"^## (.+)\n([\s\S]+?)(?=^## |\Z)", body, flags=re.M)
         for i, (name, text) in enumerate(sections, 1):

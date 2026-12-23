@@ -142,6 +142,6 @@ def create_app(settings: Settings | None = None, service: FraudService | None = 
 
     @app.get("/", response_class=HTMLResponse)
     def console() -> str:
-        return (Path(__file__).parent / "static" / "console.html").read_text()
+        return (Path(__file__).parent / "static" / "console.html").read_text(encoding="utf-8")
 
     return app

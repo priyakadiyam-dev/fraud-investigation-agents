@@ -40,7 +40,7 @@ MAXIMUM = {("retrieval", "restricted_leaks")}
 
 def retrieval(settings: Settings) -> dict:
     index = PolicyIndex.from_folder(settings.policies)
-    golden = json.loads((HERE / "golden_retrieval.json").read_text())
+    golden = json.loads((HERE / "golden_retrieval.json").read_text(encoding="utf-8"))
     out: dict = {"questions": len(golden), "chunks": len(index.chunks)}
     for mode in ("bm25", "dense", "hybrid", "rerank"):
         hits, ranks = [], []
@@ -62,7 +62,7 @@ def investigations(settings: Settings) -> tuple[dict, list[dict]]:
     df = pd.read_pickle(settings.artifacts / "transactions.pkl")
     _, _, test = time_split(df)
     truth = df.set_index("transaction_id")["typology"].to_dict()
-    with tempfile.TemporaryDirectory() as tmp:
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
         service = FraudService(settings.model_copy(update={"database": Path(tmp) / "e.db"}),
                                FraudService.seed(df[~test]))
         score_ms, case_ms = [], []
@@ -114,7 +114,7 @@ def guardrails(cases: list[dict]) -> dict:
             ok = bool(verify(bad, r["evidence"], r["policies"]))
             caught.append(ok)
             by_kind.setdefault(kind, []).append(ok)
-    texts = json.loads((HERE / "injections.json").read_text())
+    texts = json.loads((HERE / "injections.json").read_text(encoding="utf-8"))
     return {
         "bad_reports": len(caught), "bad_reports_caught": float(np.mean(caught)),
         "bad_reports_caught_excluding_swapped": float(np.mean(
