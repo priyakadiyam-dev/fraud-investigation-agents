@@ -14,7 +14,7 @@ from fraudops.agents.schemas import Evidence
 def customer_baseline(case: dict) -> tuple[str, dict]:
     f, s, tx = case["features"], case["snapshot"], case["transaction"]
     v = {"amount": tx["amount"], "mean": s["mean_amount"], "max": s["max_amount"],
-         "ratio": round(f["amount_vs_mean"], 1), "history": s["count"]}
+         "ratio": round(f["amount_vs_mean"], 2), "history": s["count"]}
     return (f"The payment is ${v['amount']:.2f}. The customer's average over {v['history']} "
             f"earlier payments is ${v['mean']:.2f} and the largest was ${v['max']:.2f}, so this "
             f"payment is {v['ratio']} times the average."), v
